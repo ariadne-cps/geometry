@@ -161,9 +161,9 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         // This product is not exactly representable at the working precision.
         const X factor = one + X(Raw::eps(precision));
         const R point = R::from_bounds(Vector<X>(1u, factor));
-        const R rounded = point.linear_image(Matrix<X>(1u, 1u, factor));
+        const R rounded_image = point.linear_image(Matrix<X>(1u, 1u, factor));
         const X reference = factor * factor;
-        const auto enclosed = rounded.bounding_box();
+        const auto enclosed = rounded_image.bounding_box();
         ARIADNE_TESTING_PROVE(enclosed[0u].lower_bound().raw() <= reference.lower_raw());
         ARIADNE_TESTING_PROVE(enclosed[0u].upper_bound().raw() >= reference.upper_raw());
 

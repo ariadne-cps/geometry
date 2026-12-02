@@ -141,3 +141,13 @@ support 2. Thus the intended anti-wrapping regression is retained
 and strengthened rather than relaxed. The implementation and all
 other test expectations are unchanged. CI after this correction
 remains to be verified.
+
+
+## 2026-12-02 — Avoid MSVC shadowing in the rounding regression
+
+Windows Debug builds rejected the local variable rounded in
+check_propagation (C4459 promoted to C2220 by /WX), because
+numeric/rounding.hpp declares Ariadne::rounded. Rename the local
+variable to rounded_image and update its use. The test inputs,
+assertions, numerical implementation and compiler warning policy
+are unchanged. CI after this correction remains to be verified.
