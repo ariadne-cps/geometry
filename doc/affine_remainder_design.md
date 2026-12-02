@@ -173,22 +173,10 @@ from_bounds retains native precision. Python tests exercise support,
 copy isolation, linearly mapped and compressed remainders, native
 box round trips, both matrix types, propagation and clearing.
 
-The standalone doc/experiments/benchmark_affine_remainder.py uses
-the installed or locally built Python bindings. It compares budgets
-0 (boxed), 2, 8, 32 and a full-history budget with the same initial
-remainder, alternating stable noncommuting dyadic maps, and local
-error boxes. Reports median nanoseconds per step, generator counts
-and directional supports. This measures native propagation plus
-Python dispatch, not isolated C++ kernel timing. It introduces no
-new dependency or benchmark framework; use a Release build.
-Run e.g. PYTHONPATH=build/python python3
-doc/experiments/benchmark_affine_remainder.py --steps 128 --samples 7.
-No timings have been measured by the assistant. The benchmark is
-not a reachability experiment, and no claim about speedup is made
-before actual results. No changes to the numerical implementation,
-workflows, dependencies or coverage thresholds. New Python checks
-remain to be verified by CI.
-
+The initial Python benchmark has been removed in favour of the native
+C++ benchmark under benchmarks/, following the user's explicit
+instruction and Numeric's standard Ariadne Benchmarking integration.
+No Python timing results were collected.
 
 ## 2026-12-02 — Exact floating-point box conversion
 
@@ -206,3 +194,25 @@ at both destination precisions and exact MP endpoints 1+2^-60 and
 reconstruction and outward enclosure on conversion to DP. Exercise
 the exact DP box path from Python as well. No change to generator
 arithmetic or workflows. CI remains to be verified.
+
+
+## 2026-12-02 — Native benchmark infrastructure
+
+Add the optional benchmarking gitlink ss/bmk at
+8dca1e7eb605a378852e574632c9e9b82641f582 (the same commit used by
+Numeric and Algebra). Follow Numeric's benchmarks/CMakeLists.txt:
+link ariadne-geometry, geometry and ariadne-benchmarking, injecting
+only Logging object targets absent from the standalone Geometry
+bundle. Use the existing Build benchmarking registration rather than
+a separate executable registration framework. Benchmarking is not
+a functional dependency of the Geometry library.
+
+benchmark_affine_remainder compares generator budgets 0, 2, 8, 32
+and 514 for 128 steps in DP and MP80. Both alternating matrices
+are exact dyadic, stable in the infinity norm and noncommuting.
+Identical initial and local remainder boxes are used in each case.
+Reset each sample outside the timed region; measure propagation
+and reduction with Benchmarking::Runner, normalize by step count,
+and report directional support and generator count outside timing.
+Use a Release build and the standard benchmarks target. No actual
+performance measurements or CI verification have yet been made.
