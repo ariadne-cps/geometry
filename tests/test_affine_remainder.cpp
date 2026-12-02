@@ -1,0 +1,199 @@
+/***************************************************************************
+ *            tests/test_affine_remainder.cpp
+ *
+ *  Copyright  2026  Luca Geretti
+ *
+ ****************************************************************************/
+
+/*
+ *  This file is part of Ariadne Geometry.
+ *
+ *  Ariadne Geometry is free software: you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation, either version 3 of the License, or
+ *  (at your option) any later version.
+ *
+ *  Ariadne Geometry is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License
+ *  along with Ariadne Geometry.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/** @file tests/test_affine_remainder.cpp
+ *  @brief Analytic tests of certified affine remainders and symbolic propagation.
+ */
+
+#include "geometry/affine_remainder.hpp"
+#include "ariadne-testing.hpp"
+
+using namespace Ariadne;
+
+namespace {
+
+//! \brief Exact geometric regression tests at DP and MP precision.
+class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
+  public:
+    using ContextFixture::ContextFixture;
+
+    //! \brief Check support, non-centred boxes, independent sums and clearing.
+    template<class PR>
+    void check_box_and_sum(PR precision) {
+        using R = AffineRemainder<PR>;
+        using X = typename R::Bounds;
+        using Raw = typename R::Raw;
+        const Raw zero(0u, precision);
+        Vector<X> intervals(2u, X(0u, precision));
+        intervals[0u] = X(-2, 4, precision);
+        intervals[1u] = X(1, 3, precision);
+        const R original = R::from_bounds(intervals);
+        ARIADNE_TESTING_EXPECT_EQUAL(original.dimension(), 2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(original.number_of_generators(), 2u);
+        ARIADNE_TESTING_PROVE(original.centre()[0u] == Raw(1u, precision));
+        ARIADNE_TESTING_PROVE(original.centre()[1u] == Raw(2u, precision));
+        Vector<Raw> direction(2u, Raw(1u, precision));
+        direction[1u] = Raw(-2, precision);
+        ARIADNE_TESTING_PROVE(original.support(direction).raw() == Raw(2u, precision));
+        const auto box = original.bounding_box();
+        ARIADNE_TESTING_PROVE(box[0u].lower_bound().raw() == Raw(-2, precision));
+        ARIADNE_TESTING_PROVE(box[0u].upper_bound().raw() == Raw(4u, precision));
+        const R reconstructed = R::from_box(box, precision);
+        ARIADNE_TESTING_PROVE(reconstructed.support(direction).raw() == Raw(2u, precision));
+
+        R sum = original.minkowski_sum(original);
+        ARIADNE_TESTING_EXPECT_EQUAL(sum.number_of_generators(), 4u);
+        ARIADNE_TESTING_PROVE(sum.support(direction).raw() == Raw(4u, precision));
+        sum.reduce(1u);
+        ARIADNE_TESTING_EXPECT_EQUAL(sum.number_of_generators(), 1u);
+        ARIADNE_TESTING_PROVE(sum.support(direction).raw() == Raw(4u, precision));
+        sum.clear();
+        ARIADNE_TESTING_EXPECT_EQUAL(sum.dimension(), 2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(sum.number_of_generators(), 0u);
+        ARIADNE_TESTING_PROVE(sum.support(direction).raw() == zero);
+    }
+
+    //! \brief Repeated rotation and inverse preserve dependencies, unlike boxing.
+    template<class PR>
+    void check_images(PR precision) {
+        using R = AffineRemainder<PR>;
+        using X = typename R::Bounds;
+        using Raw = typename R::Raw;
+        const X zero(0u, precision);
+        const X one(1u, precision);
+        const X half = one / X(2u, precision);
+        const R initial = R::from_bounds(Vector<X>(2u, X(-1, 1, precision)));
+        Matrix<X> transform(2u, 2u, one);
+        transform[0u][1u] = -one;
+        Matrix<X> inverse_transform(2u, 2u, half);
+        inverse_transform[1u][0u] = -half;
+        const Vector<Raw> diagonal_direction(2u, Raw(1u, precision));
+        const R rotated = initial.linear_image(transform);
+        ARIADNE_TESTING_PROVE(rotated.support(diagonal_direction).raw() == Raw(2u, precision));
+        const R boxed = R::from_box(rotated.bounding_box(), precision);
+        ARIADNE_TESTING_PROVE(boxed.support(diagonal_direction).raw() == Raw(4u, precision));
+
+        R symbolic(initial);
+        for (unsigned step = 0u; step != 16u; ++step) {
+            symbolic = symbolic.linear_image(transform).linear_image(inverse_transform);
+        }
+        ARIADNE_TESTING_EXPECT_EQUAL(symbolic.number_of_generators(), 2u);
+        ARIADNE_TESTING_PROVE(symbolic.support(diagonal_direction).raw() == Raw(2u, precision));
+
+        // Compression is sound but loses the diagonal correlation.
+        R reduced(rotated);
+        reduced.reduce(0u);
+        ARIADNE_TESTING_EXPECT_EQUAL(reduced.number_of_generators(), 0u);
+        ARIADNE_TESTING_PROVE(reduced.support(diagonal_direction).raw() == Raw(4u, precision));
+        const R after_reduction = reduced.linear_image(inverse_transform);
+        ARIADNE_TESTING_EXPECT_EQUAL(after_reduction.number_of_generators(), 2u);
+        ARIADNE_TESTING_PROVE(after_reduction.support(diagonal_direction).raw() == Raw(4u, precision));
+
+        Matrix<X> contraction(2u, 2u, zero);
+        contraction[0u][0u] = half;
+        contraction[1u][1u] = one / X(8u, precision);
+        const R contracted = initial.linear_image(contraction);
+        const X expected = half + one / X(8u, precision);
+        ARIADNE_TESTING_PROVE(contracted.support(diagonal_direction).raw() == expected.upper_raw());
+
+        // Singular image: both rows depend on exactly the same coefficient.
+        const Matrix<X> singular(2u, 2u, one);
+        Vector<Raw> difference(2u, Raw(1u, precision));
+        difference[1u] = Raw(-1, precision);
+        ARIADNE_TESTING_PROVE(initial.linear_image(singular).support(difference).raw() == zero.upper_raw());
+
+        // Rectangular image and raw point-matrix overload.
+        Matrix<Raw> projection(1u, 2u, Raw(1u, precision));
+        const R projected = initial.linear_image(projection);
+        ARIADNE_TESTING_EXPECT_EQUAL(projected.dimension(), 1u);
+        ARIADNE_TESTING_PROVE(projected.support(Vector<Raw>(1u, Raw(1u, precision))).raw() == Raw(2u, precision));
+    }
+
+    //! \brief Check interval coefficient uncertainty, rounding and generator budgets.
+    template<class PR>
+    void check_propagation(PR precision) {
+        using R = AffineRemainder<PR>;
+        using X = typename R::Bounds;
+        using Raw = typename R::Raw;
+        const X zero(0u, precision);
+        const X one(1u, precision);
+        const Vector<Raw> positive(1u, Raw(1u, precision));
+        const Vector<Raw> negative(1u, Raw(-1, precision));
+        const R initial = R::from_bounds(Vector<X>(1u, X(-1, 1, precision)));
+        const Matrix<X> uncertain(1u, 1u, X(-1, 2, precision));
+        const R image = initial.linear_image(uncertain);
+        ARIADNE_TESTING_PROVE(image.support(positive).raw() >= Raw(2u, precision));
+        ARIADNE_TESTING_PROVE(image.support(negative).raw() >= Raw(2u, precision));
+
+        // This product is not exactly representable at the working precision.
+        const X factor = one + X(Raw::eps(precision));
+        const R point = R::from_bounds(Vector<X>(1u, factor));
+        const R rounded = point.linear_image(Matrix<X>(1u, 1u, factor));
+        const X reference = factor * factor;
+        const auto enclosed = rounded.bounding_box();
+        ARIADNE_TESTING_PROVE(enclosed[0u].lower_bound().raw() <= reference.lower_raw());
+        ARIADNE_TESTING_PROVE(enclosed[0u].upper_bound().raw() >= reference.upper_raw());
+
+        const Matrix<X> stable(1u, 1u, one / X(2u, precision));
+        const Vector<X> local(1u, X(-1, 1, precision));
+        R tracked(1u, precision);
+        X radius(zero);
+        for (unsigned step = 0u; step != 12u; ++step) {
+            tracked = tracked.propagate(stable, local, 3u);
+            radius = radius / X(2u, precision) + one;
+            ARIADNE_TESTING_PROVE(tracked.number_of_generators() <= 3u);
+            ARIADNE_TESTING_PROVE(tracked.support(positive).raw() == radius.upper_raw());
+            ARIADNE_TESTING_PROVE(tracked.support(negative).raw() == radius.upper_raw());
+        }
+        // Zero budget reproduces the scalar boxed recurrence.
+        const R boxed = tracked.propagate(stable, local, 0u);
+        ARIADNE_TESTING_EXPECT_EQUAL(boxed.number_of_generators(), 0u);
+        ARIADNE_TESTING_PROVE(boxed.support(positive).raw() == (radius / X(2u, precision) + one).upper_raw());
+
+        // Dimension mismatch is rejected, not silently truncated.
+        ARIADNE_TESTING_EXPECT_EXCEPTION(tracked.linear_image(Matrix<X>(1u, 2u, zero)));
+    }
+
+    void test_double_precision() {
+        check_box_and_sum(dp);
+        check_images(dp);
+        check_propagation(dp);
+    }
+
+    void test_multiple_precision() {
+        const MultiplePrecision precision(80u);
+        check_box_and_sum(precision);
+        check_images(precision);
+        check_propagation(precision);
+    }
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+    ARIADNE_TESTING_SUITE("test_affine_remainder");
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_double_precision);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_multiple_precision);
+    return ARIADNE_TESTING_RUN_TESTS_WITH_ARGS(argc, argv);
+}

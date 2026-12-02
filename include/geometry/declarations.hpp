@@ -43,6 +43,10 @@ namespace Ariadne {
 template<class X>
 class Point;
 
+//! \brief Affine enclosure for symbolic error propagation.
+template<class PR>
+class AffineRemainder;
+
 } // namespace Ariadne
 
 #endif /* ARIADNE_GEOMETRY_DECLARATIONS_HPP */

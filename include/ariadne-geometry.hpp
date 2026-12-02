@@ -29,6 +29,7 @@
 #ifndef ARIADNE_GEOMETRY_MODULE_HPP
 #define ARIADNE_GEOMETRY_MODULE_HPP
 
+#include "geometry/affine_remainder.hpp"
 #include "geometry/box.hpp"
 #include "geometry/declarations.hpp"
 #include "geometry/geometry.hpp"

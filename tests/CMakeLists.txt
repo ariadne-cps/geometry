@@ -1,6 +1,7 @@
 include(CTest)
 
 set(UNIT_TESTS
+    test_affine_remainder
     test_box
     test_geometry
     test_point
