@@ -122,3 +122,22 @@ References:
   for Nonlinear Systems, RTSS 2016, Section III.
 - A. Girard, Reachability of Uncertain Linear Systems Using Zonotopes,
   HSCC 2005, LNCS 3414, 291-305.
+
+
+## 2026-12-02 — Correct analytic support reference after compression
+
+The DP and MP80 tests failed at the same assertion following the
+inverse image of the compressed rotated square. This is a test
+reference error, not evidence of an enclosure algorithm failure.
+For L=[[1,-1],[1,1]], the image of [-1,1]^2 has coordinate hull
+[-2,2]^2. Applying L^{-1} to this hull gives the diamond with
+vertices (+/-2,0) and (0,+/-2). Its support in direction (1,1)
+is exactly 2, not 4. The value 4 applies before the inverse map.
+Correct the diagonal assertion and add exact support checks in
+both positive coordinate directions: the original square and
+the symbolic result after 16 forward/inverse pairs have support
+1, while the result after compression and inverse image has
+support 2. Thus the intended anti-wrapping regression is retained
+and strengthened rather than relaxed. The implementation and all
+other test expectations are unchanged. CI after this correction
+remains to be verified.

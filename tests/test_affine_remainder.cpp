@@ -108,7 +108,19 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         ARIADNE_TESTING_PROVE(reduced.support(diagonal_direction).raw() == Raw(4u, precision));
         const R after_reduction = reduced.linear_image(inverse_transform);
         ARIADNE_TESTING_EXPECT_EQUAL(after_reduction.number_of_generators(), 2u);
-        ARIADNE_TESTING_PROVE(after_reduction.support(diagonal_direction).raw() == Raw(4u, precision));
+        // L^{-1}[-2,2]^2 is the diamond with vertices (+/-2,0)
+        // and (0,+/-2). Its diagonal support equals that of the
+        // original square; the loss of correlation is visible on the axes.
+        ARIADNE_TESTING_PROVE(after_reduction.support(diagonal_direction).raw() == Raw(2u, precision));
+        Vector<Raw> first_axis(2u, Raw(0u, precision));
+        first_axis[0u] = Raw(1u, precision);
+        Vector<Raw> second_axis(2u, Raw(0u, precision));
+        second_axis[1u] = Raw(1u, precision);
+        for (const auto& axis : {first_axis, second_axis}) {
+            ARIADNE_TESTING_PROVE(initial.support(axis).raw() == Raw(1u, precision));
+            ARIADNE_TESTING_PROVE(symbolic.support(axis).raw() == Raw(1u, precision));
+            ARIADNE_TESTING_PROVE(after_reduction.support(axis).raw() == Raw(2u, precision));
+        }
 
         Matrix<X> contraction(2u, 2u, zero);
         contraction[0u][0u] = half;
