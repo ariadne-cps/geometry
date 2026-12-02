@@ -577,9 +577,12 @@ void export_geometry_primitives(pybind11::module& module) {
     });
 }
 
+void affine_remainder_submodule(pybind11::module& module);
+
 void geometry_submodule(pybind11::module& module) {
     export_geometry_primitives(module);
     export_points(module);
     export_geometry_vectors(module);
     export_boxes(module);
+    affine_remainder_submodule(module);
 }

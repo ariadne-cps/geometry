@@ -151,3 +151,40 @@ numeric/rounding.hpp declares Ariadne::rounded. Rename the local
 variable to rounded_image and update its use. The test inputs,
 assertions, numerical implementation and compiler warning policy
 are unchanged. CI after this correction remains to be verified.
+
+
+## 2026-12-02 — Python access and reproducible cost/precision comparison
+
+The MSVC correction 221e355 passed all 18 functional checks:
+GCC and Clang on x86 and ARM, macOS Debug and Release, Windows
+Debug and Release on x86 and ARM, AddressSanitizer/UBSan,
+ThreadSanitizer and both Coverage jobs. Format still fails and
+is nonblocking for this development phase.
+
+Expose FloatDPAffineRemainder and FloatMPAffineRemainder with the
+native constructors and all public operations. Copies of centre,
+generators and error prevent mutation of the stored data through
+Python. The existing Interval bindings do not expose MP interval
+classes; register only the required geometry FloatMPUpperBox type,
+with dimension and coordinate_bounds access and the existing
+cast_singleton overload. Do not duplicate Interval-owned classes.
+Both precisions accept DP exact/upper boxes and MP upper boxes;
+from_bounds retains native precision. Python tests exercise support,
+copy isolation, linearly mapped and compressed remainders, native
+box round trips, both matrix types, propagation and clearing.
+
+The standalone doc/experiments/benchmark_affine_remainder.py uses
+the installed or locally built Python bindings. It compares budgets
+0 (boxed), 2, 8, 32 and a full-history budget with the same initial
+remainder, alternating stable noncommuting dyadic maps, and local
+error boxes. Reports median nanoseconds per step, generator counts
+and directional supports. This measures native propagation plus
+Python dispatch, not isolated C++ kernel timing. It introduces no
+new dependency or benchmark framework; use a Release build.
+Run e.g. PYTHONPATH=build/python python3
+doc/experiments/benchmark_affine_remainder.py --steps 128 --samples 7.
+No timings have been measured by the assistant. The benchmark is
+not a reachability experiment, and no claim about speedup is made
+before actual results. No changes to the numerical implementation,
+workflows, dependencies or coverage thresholds. New Python checks
+remain to be verified by CI.

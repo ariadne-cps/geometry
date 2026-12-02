@@ -4,6 +4,7 @@ get_target_property(PYTHON_COMMON_SOURCE_DIR pyariadne-python-common SOURCE_DIR)
 
 add_library(pyariadne-geometry-submodule-obj OBJECT
     geometry_submodule.cpp
+    affine_remainder_submodule.cpp
 )
 target_include_directories(pyariadne-geometry-submodule-obj PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
