@@ -269,3 +269,45 @@ numeric columns right, display support values to nine decimals.
 Keep every workload, budget, sample count, timed region and
 normalization unchanged. The new presentation has not been
 compiled or executed by the assistant.
+
+
+## 2026-12-02 — Tabular benchmark rerun
+
+The user successfully built and ran the native tabular benchmark
+at 7668e83. The reported statistics are min, max, mean and MAD
+in microseconds per step (not medians), with the same 128 steps
+per sample and seven samples.
+
+| Precision | Budget | Min | Max | Mean | MAD | Generators |
+|---|---:|---:|---:|---:|---:|---:|
+| DP | 0 | 4.993 | 5.538 | 5.128 | .013 | 0 |
+| DP | 2 | 5.863 | 7.501 | 6.429 | .174 | 2 |
+| DP | 8 | 8.562 | 9.963 | 9.062 | .093 | 8 |
+| DP | 32 | 14.627 | 16.224 | 15.297 | .145 | 32 |
+| DP | 514 | 70.142 | 92.248 | 78.975 | 4.461 | 469 |
+| MP80 | 0 | 5.653 | 5.765 | 5.692 | .022 | 0 |
+| MP80 | 2 | 8.031 | 8.109 | 8.061 | .013 | 2 |
+| MP80 | 8 | 15.548 | 16.705 | 15.782 | .060 | 8 |
+| MP80 | 32 | 43.721 | 44.945 | 44.023 | .138 | 32 |
+| MP80 | 514 | 415.843 | 421.755 | 418.693 | 1.999 | 447 |
+
+The directional support displays are identical for DP and MP80
+at nine decimal places:
+
+| Budget | h(1,0) | h(0,1) | h(1,1) | h(1,-1) |
+|---:|---:|---:|---:|---:|
+| 0 | .059210526 | .072368421 | .131578947 | .131578947 |
+| 2 | .059210526 | .072368421 | .131578947 | .131578947 |
+| 8 | .046878212 | .059377570 | .080193771 | .102349532 |
+| 32 | .042742605 | .056069084 | .057164068 | .094905439 |
+| 514 | .042699353 | .056034483 | .056921860 | .094827586 |
+
+The second run confirms the qualitative cost/support tradeoff.
+The measured workload does not establish a general optimum.
+Use budgets 0, 8 and 32 as initial comparison configurations
+in phase 4, without fixing a universal production default.
+No need for further geometry algorithm development before
+implementing the vector remainder wrapper in function.
+The presentation has been exercised locally by the user;
+CI for 7668e83 was still in progress when inspected.
+This entry changes documentation only.
