@@ -216,3 +216,56 @@ and reduction with Benchmarking::Runner, normalize by step count,
 and report directional support and generator count outside timing.
 Use a Release build and the standard benchmarks target. No actual
 performance measurements or CI verification have yet been made.
+
+
+## 2026-12-02 — Measured propagation costs and native tabular reporting
+
+Commit 7db8a68 passed all 18 functional CI checks, including
+cross-platform C++ and Python tests, sanitizers and both Coverage
+jobs. Format remains nonblocking.
+
+User-provided native benchmark results, 128 steps, seven samples
+(median ns per step; support bounds displayed approximately):
+
+| Precision | Budget | ns/step | Generators | h(1,0) | h(0,1) | h(1,1) | h(1,-1) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| DP | 0 | 4964.84 | 0 | .0592105 | .0723684 | .131579 | .131579 |
+| DP | 2 | 5812.17 | 2 | .0592105 | .0723684 | .131579 | .131579 |
+| DP | 8 | 8716.15 | 8 | .0468782 | .0593776 | .0801938 | .10235 |
+| DP | 32 | 14714.8 | 32 | .0427426 | .0560691 | .0571641 | .0949054 |
+| DP | 514 | 75510.4 | 469 | .0426994 | .0560345 | .0569219 | .0948276 |
+| MP80 | 0 | 5702.8 | 0 | .0592105 | .0723684 | .131579 | .131579 |
+| MP80 | 2 | 8140.3 | 2 | .0592105 | .0723684 | .131579 | .131579 |
+| MP80 | 8 | 15616.9 | 8 | .0468782 | .0593776 | .0801938 | .10235 |
+| MP80 | 32 | 44945 | 32 | .0427426 | .0560691 | .0571641 | .0949054 |
+| MP80 | 514 | 419463 | 447 | .0426994 | .0560345 | .0569219 | .0948276 |
+
+Budget 2 retains only the two newest local axis generators; older
+contributions are compressed into axis errors, so it has no visible
+support advantage over budget zero in this workload. Budget 8
+reduces diagonal support by about 39.1%, budget 32 by 56.6%.
+Budget 32 differs from uncompressed diagonal support by about
+0.43%, yet is about 5.13 times faster in DP and 9.33 times faster
+in MP80 than budget 514. Compared with the boxed baseline, budget
+32 costs about 2.96 times more in DP and 7.88 times more in MP80.
+The displayed directional values coincide at the reported digits
+between DP and MP80, not necessarily as exact bounds. The extra
+columns in the uncompressed runs arise from promotion of rounding
+residual axes; 514 is a capacity rather than an observed count.
+No compression is needed at that budget for these runs.
+
+These results justify a configurable history budget, not a universal
+default of 32 or a runtime speedup for nonlinear reachability.
+The workload is two-dimensional, stable and deliberately generic;
+the machine and run configuration beyond the reported benchmark
+parameters were not supplied. The next phase must assess the actual
+Taylor-model remainder propagation and history tradeoff.
+
+Replace the individual log lines with Benchmarking::Report for
+timings (microseconds per step; CommandLine::summary_fields())
+and a separate Benchmarking::Table for generator count and the
+four support bounds. Group both ruled tables by precision, align
+numeric columns right, display support values to nine decimals.
+Keep every workload, budget, sample count, timed region and
+normalization unchanged. The new presentation has not been
+compiled or executed by the assistant.

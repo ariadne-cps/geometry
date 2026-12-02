@@ -42,7 +42,8 @@ namespace Bench = Ariadne::Benchmarking;
 //! includes propagation and reduction, but excludes input construction
 //! and support queries. Each sample starts from the same initial set.
 template<class PR>
-void measure(const char* label, PR precision, const Bench::Runner& runner) {
+void measure(const char* label, PR precision, const Bench::Runner& runner,
+             Bench::Report& timings, Bench::Table& supports) {
     using R = AffineRemainder<PR>;
     using X = typename R::Bounds;
     using Raw = typename R::Raw;
@@ -86,12 +87,14 @@ void measure(const char* label, PR precision, const Bench::Runner& runner) {
             }
         }, static_cast<double>(steps));
         const auto stats = Bench::summarize(samples);
-        LOGGING_PRINTLN(name << ": median_ns_per_step=" << stats.median
-                             << ", generators=" << current.number_of_generators()
-                             << ", support_x=" << current.support(axis_x).raw().get_d()
-                             << ", support_y=" << current.support(axis_y).raw().get_d()
-                             << ", support_diag=" << current.support(diagonal).raw().get_d()
-                             << ", support_antidiag=" << current.support(antidiagonal).raw().get_d())
+        timings.add_row({label, std::to_string(budget)}, stats);
+        supports.add_row({
+            label, std::to_string(budget), std::to_string(current.number_of_generators()),
+            Bench::Table::number(current.support(axis_x).raw().get_d(), 9u),
+            Bench::Table::number(current.support(axis_y).raw().get_d(), 9u),
+            Bench::Table::number(current.support(diagonal).raw().get_d(), 9u),
+            Bench::Table::number(current.support(antidiagonal).raw().get_d(), 9u)
+        });
     }
 }
 
@@ -104,8 +107,30 @@ int main(int argc, const char* argv[]) {
             return 0;
         }
         const Bench::Runner runner(command_line, 10u);
-        measure("dp", dp, runner);
-        measure("mp80", MultiplePrecision(80u), runner);
+        auto style = Bench::TableOptions::ruled();
+        style.group_columns = {0u};
+        Bench::Report timings("Affine remainder propagation: time per step", command_line.summary_fields());
+        timings.set_dimension_columns({
+            {"Precision"},
+            {"Budget", 0u, Bench::TableAlignment::Right}
+        });
+        timings.set_table_options(style);
+        timings.set_time_unit(Bench::ReportTimeUnit::Microseconds);
+        timings.set_parameter_header("128 steps per sample | 7 samples | alternating dyadic maps");
+        Bench::Table supports({
+            {"Precision"},
+            {"Budget", 0u, Bench::TableAlignment::Right},
+            {"Generators", 0u, Bench::TableAlignment::Right},
+            {"h(1,0)", 0u, Bench::TableAlignment::Right},
+            {"h(0,1)", 0u, Bench::TableAlignment::Right},
+            {"h(1,1)", 0u, Bench::TableAlignment::Right},
+            {"h(1,-1)", 0u, Bench::TableAlignment::Right}
+        }, style);
+        measure("DP", dp, runner, timings, supports);
+        measure("MP80", MultiplePrecision(80u), runner, timings, supports);
+        timings.print();
+        LOGGING_PRINTLN("Final directional support upper bounds (approximate display)")
+        LOGGING_PRINTLN(supports.str())
         return 0;
     } catch (const std::exception& error) {
         LOGGING_PRINTLN("benchmark_affine_remainder: " << error.what())
