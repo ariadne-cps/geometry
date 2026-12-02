@@ -63,6 +63,11 @@ def test_affine_remainder_dp_and_mp():
         assert initial.number_of_generators() == 2
         assert initial.support(diagonal).raw().get_d() == 2
 
+        source_one = FloatDP(1, DoublePrecision())
+        exact_box = FloatDPExactBox([(-source_one, source_one), (-source_one, source_one)])
+        exact_remainder = remainder.from_box(exact_box, precision)
+        assert exact_remainder.support(diagonal).raw().get_d() == 2
+
         # A detached centre must not mutate the source remainder.
         centre = initial.centre()
         centre[0] = one

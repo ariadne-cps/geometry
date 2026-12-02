@@ -188,3 +188,21 @@ not a reachability experiment, and no claim about speedup is made
 before actual results. No changes to the numerical implementation,
 workflows, dependencies or coverage thresholds. New Python checks
 remain to be verified by CI.
+
+
+## 2026-12-02 — Exact floating-point box conversion
+
+Clang rejected both Python instantiations of from_box for
+FloatDPExactBox. The generic interval cast_singleton(ivl, pr)
+calls a three-argument FloatBounds constructor; raw floating-point
+endpoints are not convertible to its validated number arguments.
+Add a more specific from_box overload for exact floating intervals.
+Check finite, ordered source endpoints, construct the destination
+raw lower endpoint downward and the upper endpoint upward, then use
+the existing two-raw-endpoint FloatBounds constructor. The generic
+box path remains unchanged. Add C++ regressions for exact DP boxes
+at both destination precisions and exact MP endpoints 1+2^-60 and
+1+2^-59 (both between adjacent DP values). Check exact native MP
+reconstruction and outward enclosure on conversion to DP. Exercise
+the exact DP box path from Python as well. No change to generator
+arithmetic or workflows. CI remains to be verified.

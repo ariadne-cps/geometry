@@ -62,6 +62,13 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         const R reconstructed = R::from_box(box, precision);
         ARIADNE_TESTING_PROVE(reconstructed.support(direction).raw() == Raw(2u, precision));
 
+        const FloatDPExactBox exact_box({
+            FloatDPExactInterval(FloatDP(-2, dp), FloatDP(4u, dp)),
+            FloatDPExactInterval(FloatDP(1u, dp), FloatDP(3u, dp))
+        });
+        const R exact_reconstructed = R::from_box(exact_box, precision);
+        ARIADNE_TESTING_PROVE(exact_reconstructed.support(direction).raw() == Raw(2u, precision));
+
         R sum = original.minkowski_sum(original);
         ARIADNE_TESTING_EXPECT_EQUAL(sum.number_of_generators(), 4u);
         ARIADNE_TESTING_PROVE(sum.support(direction).raw() == Raw(4u, precision));
@@ -187,6 +194,34 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         ARIADNE_TESTING_EXPECT_EXCEPTION(tracked.linear_image(Matrix<X>(1u, 2u, zero)));
     }
 
+    //! \brief Enclose exact MP endpoints even when narrowing the precision.
+    void test_exact_box_precision_conversion() {
+        const MultiplePrecision source_precision(80u);
+        const FloatMPBounds one(1u, source_precision);
+        const FloatMPBounds divisor(1024u, source_precision);
+        FloatMPBounds delta(one);
+        for (unsigned step = 0u; step != 6u; ++step) {
+            delta = delta / divisor;
+        }
+        // Both endpoints are strictly between 1 and the next DP float.
+        const FloatMP source_lower = (one + delta).lower_raw();
+        const FloatMP source_upper = (one + delta + delta).upper_raw();
+        const FloatMPExactBox source({
+            FloatMPExactInterval(source_lower, source_upper)
+        });
+
+        const auto native = AffineRemainder<MultiplePrecision>::from_box(source, source_precision).bounding_box();
+        ARIADNE_TESTING_PROVE(native[0u].lower_bound().raw() == source_lower);
+        ARIADNE_TESTING_PROVE(native[0u].upper_bound().raw() == source_upper);
+
+        const auto enclosure = AffineRemainder<DoublePrecision>::from_box(source, dp).bounding_box();
+        const FloatMP lower(enclosure[0u].lower_bound().raw(), source_precision);
+        const FloatMP upper(enclosure[0u].upper_bound().raw(), source_precision);
+        ARIADNE_TESTING_PROVE(lower <= source_lower);
+        ARIADNE_TESTING_PROVE(upper >= source_upper);
+        ARIADNE_TESTING_PROVE(lower < upper);
+    }
+
     void test_double_precision() {
         check_box_and_sum(dp);
         check_images(dp);
@@ -207,5 +242,6 @@ int main(int argc, char** argv) {
     ARIADNE_TESTING_SUITE("test_affine_remainder");
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_double_precision);
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_multiple_precision);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_exact_box_precision_conversion);
     return ARIADNE_TESTING_RUN_TESTS_WITH_ARGS(argc, argv);
 }

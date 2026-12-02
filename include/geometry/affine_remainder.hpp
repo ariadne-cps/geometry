@@ -150,6 +150,22 @@ class AffineRemainder {
         return from_bounds(values);
     }
 
+    //! \brief Enclose a box with exact floating-point endpoints.
+    //! \details Convert the lower endpoint downward and the upper endpoint
+    //! upward, including when the destination precision is smaller.
+    //! \pre Each source interval is finite and ordered.
+    template<class SourcePR>
+    static AffineRemainder from_box(const Box<FloatExactInterval<SourcePR>>& box, PR precision) {
+        Vector<Bounds> values(box.dimension(), Bounds(0u, precision));
+        for (SizeType i = 0u; i != box.dimension(); ++i) {
+            const auto& lower = box[i].lower_bound();
+            const auto& upper = box[i].upper_bound();
+            ARIADNE_PRECONDITION(is_finite(lower) && is_finite(upper) && lower <= upper);
+            values[i] = Bounds(Raw(lower, down, precision), Raw(upper, up, precision));
+        }
+        return from_bounds(values);
+    }
+
     //! \brief Upper bound on the support function in a fixed point direction.
     //! \details h_R(v)=v^T c+sum_j |v^T G_j|+sum_i |v_i| e_i.
     //! The dot product within each column is evaluated before taking
