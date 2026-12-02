@@ -46,9 +46,7 @@ void export_mp_remainder_box(pybind11::module& module) {
             if (index >= box.dimension()) {
                 throw pybind11::index_error();
             }
-            return cast_singleton(box[index]);
-        }, pybind11::arg("index"),
-        "Coordinate enclosure as a multiple-precision bounds scalar.");
+            return cast_singleton(box[index]); }, pybind11::arg("index"), "Coordinate enclosure as a multiple-precision bounds scalar.");
 }
 
 //! \brief Bind native DP/MP operations without converting point data to double.
@@ -69,15 +67,9 @@ void export_affine_remainder(pybind11::module& module, const char* name) {
         .def(pybind11::init<const PointVector&, const PointMatrix&, const PointVector&>(),
              pybind11::arg("centre"), pybind11::arg("generators"), pybind11::arg("error"))
         .def_static("from_bounds", &R::from_bounds, pybind11::arg("bounds"))
-        .def_static("from_box", [](const FloatDPExactBox& box, PR precision) {
-            return R::from_box(box, precision);
-        }, pybind11::arg("box"), pybind11::arg("precision"))
-        .def_static("from_box", [](const FloatDPUpperBox& box, PR precision) {
-            return R::from_box(box, precision);
-        }, pybind11::arg("box"), pybind11::arg("precision"))
-        .def_static("from_box", [](const FloatMPUpperBox& box, PR precision) {
-            return R::from_box(box, precision);
-        }, pybind11::arg("box"), pybind11::arg("precision"))
+        .def_static("from_box", [](const FloatDPExactBox& box, PR precision) { return R::from_box(box, precision); }, pybind11::arg("box"), pybind11::arg("precision"))
+        .def_static("from_box", [](const FloatDPUpperBox& box, PR precision) { return R::from_box(box, precision); }, pybind11::arg("box"), pybind11::arg("precision"))
+        .def_static("from_box", [](const FloatMPUpperBox& box, PR precision) { return R::from_box(box, precision); }, pybind11::arg("box"), pybind11::arg("precision"))
         .def("dimension", &R::dimension)
         .def("number_of_generators", &R::number_of_generators)
         .def("precision", &R::precision)
@@ -86,16 +78,11 @@ void export_affine_remainder(pybind11::module& module, const char* name) {
         .def("error", &R::error, pybind11::return_value_policy::copy)
         .def("support", &R::support, pybind11::arg("direction"))
         .def("bounding_box", &R::bounding_box)
-        .def("linear_image", [](const R& remainder, const BoundsMatrix& matrix) {
-            return remainder.linear_image(matrix);
-        }, pybind11::arg("matrix"))
-        .def("linear_image", [](const R& remainder, const PointMatrix& matrix) {
-            return remainder.linear_image(matrix);
-        }, pybind11::arg("matrix"))
+        .def("linear_image", [](const R& remainder, const BoundsMatrix& matrix) { return remainder.linear_image(matrix); }, pybind11::arg("matrix"))
+        .def("linear_image", [](const R& remainder, const PointMatrix& matrix) { return remainder.linear_image(matrix); }, pybind11::arg("matrix"))
         .def("minkowski_sum", &R::minkowski_sum, pybind11::arg("other"))
         .def("reduce", &R::reduce, pybind11::arg("max_generators"))
-        .def("propagate", &R::propagate,
-             pybind11::arg("matrix"), pybind11::arg("local"), pybind11::arg("max_generators"))
+        .def("propagate", &R::propagate, pybind11::arg("matrix"), pybind11::arg("local"), pybind11::arg("max_generators"))
         .def("clear", &R::clear);
 }
 

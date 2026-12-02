@@ -30,6 +30,7 @@
 #include <string>
 
 #include "geometry/affine_remainder.hpp"
+
 #include "ariadne-benchmarking.hpp"
 
 namespace {
@@ -69,32 +70,27 @@ void measure(const char* label, PR precision, const Bench::Runner& runner,
     antidiagonal[1u] = Raw(-1, precision);
 
     constexpr unsigned steps = 128u;
-    for (const SizeType budget : {SizeType(0u), SizeType(2u), SizeType(8u),
-                                  SizeType(32u), SizeType(4u * steps + 2u)}) {
+    for (const SizeType budget: {SizeType(0u), SizeType(2u), SizeType(8u),
+                                 SizeType(32u), SizeType(4u * steps + 2u)}) {
         const std::string name = std::string(label) + "/budget=" + std::to_string(budget);
         R current(initial);
         const auto samples = runner.run(name, 7u, [&] {
             current = initial;
-            current.reduce(budget);
-        }, [&] {
+            current.reduce(budget); }, [&] {
             for (unsigned k = 0u; k != steps; ++k) {
                 current = current.propagate(k % 2u == 0u ? left : right, local, budget);
             }
-            Bench::keep_alive(current);
-        }, [&] {
+            Bench::keep_alive(current); }, [&] {
             if (current.number_of_generators() > budget) {
                 throw std::runtime_error("generator budget exceeded: " + name);
-            }
-        }, static_cast<double>(steps));
+            } }, static_cast<double>(steps));
         const auto stats = Bench::summarize(samples);
         timings.add_row({label, std::to_string(budget)}, stats);
-        supports.add_row({
-            label, std::to_string(budget), std::to_string(current.number_of_generators()),
-            Bench::Table::number(current.support(axis_x).raw().get_d(), 9u),
-            Bench::Table::number(current.support(axis_y).raw().get_d(), 9u),
-            Bench::Table::number(current.support(diagonal).raw().get_d(), 9u),
-            Bench::Table::number(current.support(antidiagonal).raw().get_d(), 9u)
-        });
+        supports.add_row({label, std::to_string(budget), std::to_string(current.number_of_generators()),
+                          Bench::Table::number(current.support(axis_x).raw().get_d(), 9u),
+                          Bench::Table::number(current.support(axis_y).raw().get_d(), 9u),
+                          Bench::Table::number(current.support(diagonal).raw().get_d(), 9u),
+                          Bench::Table::number(current.support(antidiagonal).raw().get_d(), 9u)});
     }
 }
 
@@ -118,14 +114,15 @@ int main(int argc, const char* argv[]) {
         timings.set_time_unit(Bench::ReportTimeUnit::Microseconds);
         timings.set_parameter_header("128 steps per sample | 7 samples | alternating dyadic maps");
         Bench::Table supports({
-            {"Precision"},
-            {"Budget", 0u, Bench::TableAlignment::Right},
-            {"Generators", 0u, Bench::TableAlignment::Right},
-            {"h(1,0)", 0u, Bench::TableAlignment::Right},
-            {"h(0,1)", 0u, Bench::TableAlignment::Right},
-            {"h(1,1)", 0u, Bench::TableAlignment::Right},
-            {"h(1,-1)", 0u, Bench::TableAlignment::Right}
-        }, style);
+                                  {"Precision"},
+                                  {"Budget", 0u, Bench::TableAlignment::Right},
+                                  {"Generators", 0u, Bench::TableAlignment::Right},
+                                  {"h(1,0)", 0u, Bench::TableAlignment::Right},
+                                  {"h(0,1)", 0u, Bench::TableAlignment::Right},
+                                  {"h(1,1)", 0u, Bench::TableAlignment::Right},
+                                  {"h(1,-1)", 0u, Bench::TableAlignment::Right}
+        },
+                              style);
         measure("DP", dp, runner, timings, supports);
         measure("MP80", MultiplePrecision(80u), runner, timings, supports);
         timings.print();

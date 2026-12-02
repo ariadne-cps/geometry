@@ -27,6 +27,7 @@
  */
 
 #include "geometry/affine_remainder.hpp"
+
 #include "ariadne-testing.hpp"
 
 using namespace Ariadne;
@@ -62,10 +63,8 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         const R reconstructed = R::from_box(box, precision);
         ARIADNE_TESTING_PROVE(reconstructed.support(direction).raw() == Raw(2u, precision));
 
-        const FloatDPExactBox exact_box({
-            FloatDPExactInterval(FloatDP(-2, dp), FloatDP(4u, dp)),
-            FloatDPExactInterval(FloatDP(1u, dp), FloatDP(3u, dp))
-        });
+        const FloatDPExactBox exact_box({FloatDPExactInterval(FloatDP(-2, dp), FloatDP(4u, dp)),
+                                         FloatDPExactInterval(FloatDP(1u, dp), FloatDP(3u, dp))});
         const R exact_reconstructed = R::from_box(exact_box, precision);
         ARIADNE_TESTING_PROVE(exact_reconstructed.support(direction).raw() == Raw(2u, precision));
 
@@ -123,7 +122,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         first_axis[0u] = Raw(1u, precision);
         Vector<Raw> second_axis(2u, Raw(0u, precision));
         second_axis[1u] = Raw(1u, precision);
-        for (const auto& axis : {first_axis, second_axis}) {
+        for (const auto& axis: {first_axis, second_axis}) {
             ARIADNE_TESTING_PROVE(initial.support(axis).raw() == Raw(1u, precision));
             ARIADNE_TESTING_PROVE(symbolic.support(axis).raw() == Raw(1u, precision));
             ARIADNE_TESTING_PROVE(after_reduction.support(axis).raw() == Raw(2u, precision));
@@ -206,9 +205,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         // Both endpoints are strictly between 1 and the next DP float.
         const FloatMP source_lower = (one + delta).lower_raw();
         const FloatMP source_upper = (one + delta + delta).upper_raw();
-        const FloatMPExactBox source({
-            FloatMPExactInterval(source_lower, source_upper)
-        });
+        const FloatMPExactBox source({FloatMPExactInterval(source_lower, source_upper)});
 
         const auto native = AffineRemainder<MultiplePrecision>::from_box(source, source_precision).bounding_box();
         ARIADNE_TESTING_PROVE(native[0u].lower_bound().raw() == source_lower);
