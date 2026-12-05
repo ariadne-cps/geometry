@@ -321,7 +321,7 @@ class AffineRemainder {
         std::vector<bool> keep(count, false);
         if (max_generators != 0u) {
             const Raw zero(0u, _precision);
-            std::vector<std::pair<Raw,SizeType>> scores;
+            std::vector<std::pair<Raw, SizeType>> scores;
             scores.reserve(count);
             for (SizeType j = 0u; j != count; ++j) {
                 Raw largest(zero);
