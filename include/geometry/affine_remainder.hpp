@@ -340,9 +340,9 @@ class AffineRemainder {
                 }
                 scores.emplace_back(score.upper_raw(), j);
             }
-            std::sort(scores.begin(), scores.end(), [](const auto& a, const auto& b) {
+            std::sort(scores.begin(), scores.end(), [](const auto& a, const auto& b) -> bool {
                 if (a.first != b.first) {
-                    return a.first > b.first;
+                    return static_cast<bool>(a.first > b.first);
                 }
                 return a.second > b.second;
             });
