@@ -228,13 +228,13 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         ARIADNE_TESTING_PROVE(original.support(difference).raw() == Raw(21u, precision));
         ARIADNE_TESTING_PROVE(reduced.support(difference).raw() == Raw(23u, precision));
 
-        R two(original);
-        two.reduce(2u);
-        ARIADNE_TESTING_EXPECT_EQUAL(two.number_of_generators(), 2u);
-        ARIADNE_TESTING_PROVE(two.generators()[0u][0u] == Raw(3u, precision));
-        ARIADNE_TESTING_PROVE(two.generators()[1u][1u] == one);
+        R reduced_two(original);
+        reduced_two.reduce(2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(reduced_two.number_of_generators(), 2u);
+        ARIADNE_TESTING_PROVE(reduced_two.generators()[0u][0u] == Raw(3u, precision));
+        ARIADNE_TESTING_PROVE(reduced_two.generators()[1u][1u] == one);
         for (const auto& direction: {diagonal, difference, x, y}) {
-            ARIADNE_TESTING_PROVE(two.support(direction).raw() == original.support(direction).raw());
+            ARIADNE_TESTING_PROVE(reduced_two.support(direction).raw() == original.support(direction).raw());
         }
         for (const auto& direction: {x, y}) {
             ARIADNE_TESTING_PROVE(reduced.support(direction).raw() == original.support(direction).raw());
