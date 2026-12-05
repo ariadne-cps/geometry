@@ -193,6 +193,72 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         ARIADNE_TESTING_EXPECT_EXCEPTION(tracked.linear_image(Matrix<X>(1u, 2u, zero)));
     }
 
+    //! \brief Retain correlated generators even when newer axis columns are larger.
+    template<class PR>
+    void check_geometric_reduction(PR precision) {
+        using R = AffineRemainder<PR>;
+        using Raw = typename R::Raw;
+        const Raw zero(0u, precision);
+        const Raw one(1u, precision);
+        Matrix<Raw> generators(2u, 4u, zero);
+        generators[0u][0u] = Raw(3u, precision);
+        generators[1u][0u] = Raw(-3, precision);
+        generators[1u][1u] = Raw(8u, precision);
+        generators[0u][2u] = one;
+        generators[1u][2u] = one;
+        generators[0u][3u] = Raw(5u, precision);
+        const R original(Vector<Raw>(2u, zero), generators, Vector<Raw>(2u, one));
+        Vector<Raw> diagonal(2u, one);
+        Vector<Raw> difference(2u, one);
+        difference[1u] = Raw(-1, precision);
+        Vector<Raw> x(2u, zero);
+        x[0u] = one;
+        Vector<Raw> y(2u, zero);
+        y[1u] = one;
+
+        R reduced(original);
+        reduced.reduce(1u);
+        ARIADNE_TESTING_EXPECT_EQUAL(reduced.number_of_generators(), 1u);
+        ARIADNE_TESTING_PROVE(reduced.generators()[0u][0u] == Raw(3u, precision));
+        ARIADNE_TESTING_PROVE(reduced.generators()[1u][0u] == Raw(-3, precision));
+        ARIADNE_TESTING_PROVE(reduced.error()[0u] == Raw(7u, precision));
+        ARIADNE_TESTING_PROVE(reduced.error()[1u] == Raw(10u, precision));
+        ARIADNE_TESTING_PROVE(original.support(diagonal).raw() == Raw(17u, precision));
+        ARIADNE_TESTING_PROVE(reduced.support(diagonal).raw() == Raw(17u, precision));
+        ARIADNE_TESTING_PROVE(original.support(difference).raw() == Raw(21u, precision));
+        ARIADNE_TESTING_PROVE(reduced.support(difference).raw() == Raw(23u, precision));
+
+        R two(original);
+        two.reduce(2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(two.number_of_generators(), 2u);
+        ARIADNE_TESTING_PROVE(two.generators()[0u][0u] == Raw(3u, precision));
+        ARIADNE_TESTING_PROVE(two.generators()[1u][1u] == one);
+        for (const auto& direction: {diagonal, difference, x, y}) {
+            ARIADNE_TESTING_PROVE(two.support(direction).raw() == original.support(direction).raw());
+        }
+        for (const auto& direction: {x, y}) {
+            ARIADNE_TESTING_PROVE(reduced.support(direction).raw() == original.support(direction).raw());
+        }
+
+        // Equal scores prefer the newer column; no tie-dependent ordering.
+        Matrix<Raw> tied(2u, 2u, one);
+        tied[1u][0u] = Raw(-1, precision);
+        R tie(Vector<Raw>(2u, zero), tied, Vector<Raw>(2u, zero));
+        tie.reduce(1u);
+        ARIADNE_TESTING_EXPECT_EQUAL(tie.number_of_generators(), 1u);
+        ARIADNE_TESTING_PROVE(tie.generators()[1u][0u] == one);
+
+        // A sufficient budget leaves the original columns untouched.
+        R unchanged(original);
+        unchanged.reduce(4u);
+        ARIADNE_TESTING_EXPECT_EQUAL(unchanged.number_of_generators(), 4u);
+        for (SizeType j = 0u; j != 4u; ++j) {
+            for (SizeType i = 0u; i != 2u; ++i) {
+                ARIADNE_TESTING_PROVE(unchanged.generators()[i][j] == generators[i][j]);
+            }
+        }
+    }
+
     //! \brief Enclose exact MP endpoints even when narrowing the precision.
     void test_exact_box_precision_conversion() {
         const MultiplePrecision source_precision(80u);
@@ -223,6 +289,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         check_box_and_sum(dp);
         check_images(dp);
         check_propagation(dp);
+        check_geometric_reduction(dp);
     }
 
     void test_multiple_precision() {
@@ -230,6 +297,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         check_box_and_sum(precision);
         check_images(precision);
         check_propagation(precision);
+        check_geometric_reduction(precision);
     }
 };
 

@@ -28,9 +28,11 @@
 #ifndef ARIADNE_AFFINE_REMAINDER_HPP
 #define ARIADNE_AFFINE_REMAINDER_HPP
 
+#include <algorithm>
 #include <limits>
 #include <stdexcept>
 #include <utility>
+#include <vector>
 
 #include "algebra/matrix.hpp"
 #include "algebra/vector.hpp"
@@ -304,29 +306,64 @@ class AffineRemainder {
     }
 
     //! \brief Soundly limit the number of explicit generators.
-    //! \details Replace the oldest excess columns with their coordinate
-    //! radii, added outward to the separate residual. Keep the newest
-    //! columns unchanged. A budget of zero gives the axis-box fallback.
-    //! This controls memory; it is a column budget, not a time-step count.
-    //! Reduction may lose correlations but cannot lose represented points.
+    //! \details Rank columns by the sum of absolute entries excluding one
+    //! largest entry (the Girard l1 minus linfinity score). Keep the most
+    //! correlated columns; break equal-score ties in favour of newer columns.
+    //! Preserve the original order of retained columns. Enclose discarded
+    //! columns by their outward-rounded coordinate radii in the residual.
+    //! A zero budget gives the axis-box fallback. Ranking is a heuristic;
+    //! soundness does not depend on the accuracy of the scores.
     void reduce(SizeType max_generators) {
         const SizeType count = number_of_generators();
         if (count <= max_generators) {
             return;
         }
-        const SizeType discarded = count - max_generators;
+        std::vector<bool> keep(count, false);
+        if (max_generators != 0u) {
+            const Raw zero(0u, _precision);
+            std::vector<std::pair<Raw,SizeType>> scores;
+            scores.reserve(count);
+            for (SizeType j = 0u; j != count; ++j) {
+                Raw largest(zero);
+                Bounds score(zero);
+                for (SizeType i = 0u; i != dimension(); ++i) {
+                    const Raw value = _generators[i][j];
+                    const Raw magnitude = value < zero ? neg(value) : value;
+                    // Accumulate all but the largest magnitude directly:
+                    // avoid cancellation in sum(abs(g)) - max(abs(g)).
+                    if (magnitude > largest) {
+                        score += Bounds(largest);
+                        largest = magnitude;
+                    } else {
+                        score += Bounds(magnitude);
+                    }
+                }
+                scores.emplace_back(score.upper_raw(), j);
+            }
+            std::sort(scores.begin(), scores.end(), [](const auto& a, const auto& b) {
+                if (a.first != b.first) {
+                    return a.first > b.first;
+                }
+                return a.second > b.second;
+            });
+            for (SizeType j = 0u; j != max_generators; ++j) {
+                keep[scores[j].second] = true;
+            }
+        }
         Matrix<Raw> retained = _matrix(dimension(), max_generators, _precision);
         Vector<Raw> radii(_error);
         for (SizeType i = 0u; i != dimension(); ++i) {
             Bounds radius(_error[i]);
-            for (SizeType j = 0u; j != discarded; ++j) {
-                radius += abs(Bounds(_generators[i][j]));
+            SizeType column = 0u;
+            for (SizeType j = 0u; j != count; ++j) {
+                if (keep[j]) {
+                    retained[i][column++] = _generators[i][j];
+                } else {
+                    radius += abs(Bounds(_generators[i][j]));
+                }
             }
             _require_finite(radius);
             radii[i] = radius.upper_raw();
-            for (SizeType j = 0u; j != max_generators; ++j) {
-                retained[i][j] = _generators[i][discarded + j];
-            }
         }
         _generators = std::move(retained);
         _error = std::move(radii);

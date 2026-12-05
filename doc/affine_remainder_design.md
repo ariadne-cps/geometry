@@ -311,3 +311,37 @@ implementing the vector remainder wrapper in function.
 The presentation has been exercised locally by the user;
 CI for 7668e83 was still in progress when inspected.
 This entry changes documentation only.
+
+
+## 2026-12-05 — Geometric generator selection
+
+The initial FIFO policy is superseded by geometric ranking. CVDP
+(Integration 3bea1e7, Function b408c62, Geometry 53b3559) at
+T=1/2, 95 steps, showed final coordinate remainder 6.1616684372e-6
+for interval, 5.8927312736e-6 at symbolic budget 32,
+5.0531101001e-6 at 256, 4.2736876934e-6 at 512, and
+4.1006159606e-6 at 1024, 2048 and 4096. The latter two retain
+1134 columns, while 1024 is saturated. The measured plateau
+is not an actual-error oracle. The symbolic policy currently
+throws away the oldest columns irrespective of correlation.
+
+Use the Girard-style score sum_i |g_i| - max_i |g_i|. Compute the
+sum excluding a largest magnitude directly, with validated Bounds
+arithmetic at native DP or MP precision. A purely axial column
+has score zero even when large. Rank descending; resolve ties
+by newer column index, preserve chronological order of retained
+columns. The score is a heuristic, not a bound on future wrapping.
+Soundness follows solely from replacing each discarded column
+by its coordinate radii, using the existing outward accumulation.
+No change to the generator budget contract, centre, linear image,
+Minkowski sum or public API. Zero budget still boxes all columns;
+sufficient budgets leave the original object untouched.
+Complexity is O(d*n + n*log(n)) for d rows and n columns, with
+O(n) temporary storage. No promise of universal superiority to FIFO.
+
+Add exact DP and MP tests with a correlated old column, larger
+newer axis columns, a second correlated column, existing residual,
+exact directional and axis supports, deterministic ties and unchanged
+full-budget data. Retain all previous tests. Repeat the native
+Geometry benchmark and the CVDP budget sweep after dependency
+propagation. No local compilation, CI or apply-format.
