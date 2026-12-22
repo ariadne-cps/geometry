@@ -377,3 +377,22 @@ based on Geometry [53e1f6c](https://github.com/ariadne-cps/geometry/commit/53e1f
 whose affine_remainder.hpp blob is identical to the Geometry version
 currently pinned transitively by Set (422ca0a). Other Geometry dependency
 changes since that pin still need to be reviewed before propagation.
+
+## 2026-12-22 — Algebra dependency update
+
+The shared reduction commit [ee04486](https://github.com/ariadne-cps/geometry/commit/ee04486e705204e4c3375c455a52a373e7c1f57c)
+passed Format, macOS, Ubuntu, Sanitizers and Coverage. Windows failed with
+C4459/C2220 at the local matrix named two in test_affine_remainder.cpp.
+At the user's request, update ss/alg from 19ea582db5eac71a1c3d4aa2931fa4339ab92d30
+to the qualified Algebra revision [6aeff770](https://github.com/ariadne-cps/algebra/commit/6aeff770a78efd298212d7d733dd797c9a98b541)
+(108 commits ahead, none behind; all five workflows passed). Algebra main
+has since advanced one commit to 9472fa8, whose Format workflow failed and
+whose other workflows were pending at inspection; use the previously
+qualified target of the requested retry rather than introduce that change.
+The selected Algebra pins Interval d98f53e279e315a8b1f1f5f0a071e7bb1615b3f2,
+which pins Numeric 1b383b67108e83d2549d04b9c449ead3ae01412f. The latter's
+numeric/twoexp.hpp no longer declares the global Ariadne::two. Build,
+Testing and Benchmarking pins agree with Geometry. Leave the local test
+variable, assertions and reduction kernel unchanged. The proposed local
+rename was never published. This is a broader dependency update; qualify
+Geometry in full before downstream propagation.
