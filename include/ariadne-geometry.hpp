@@ -32,6 +32,7 @@
 #include "geometry/affine_remainder.hpp"
 #include "geometry/box.hpp"
 #include "geometry/declarations.hpp"
+#include "geometry/generator_reduction.hpp"
 #include "geometry/geometry.hpp"
 #include "geometry/interval_set.hpp"
 #include "geometry/measurable_set.hpp"

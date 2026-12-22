@@ -37,6 +37,7 @@
 #include "algebra/matrix.hpp"
 #include "algebra/vector.hpp"
 #include "geometry/box.hpp"
+#include "geometry/generator_reduction.hpp"
 
 namespace Ariadne {
 
@@ -314,59 +315,7 @@ class AffineRemainder {
     //! A zero budget gives the axis-box fallback. Ranking is a heuristic;
     //! soundness does not depend on the accuracy of the scores.
     void reduce(SizeType max_generators) {
-        const SizeType count = number_of_generators();
-        if (count <= max_generators) {
-            return;
-        }
-        std::vector<bool> keep(count, false);
-        if (max_generators != 0u) {
-            const Raw zero(0u, _precision);
-            std::vector<std::pair<Raw, SizeType>> scores;
-            scores.reserve(count);
-            for (SizeType j = 0u; j != count; ++j) {
-                Raw largest(zero);
-                Bounds score(zero);
-                for (SizeType i = 0u; i != dimension(); ++i) {
-                    const Raw value = _generators[i][j];
-                    const Raw magnitude = value < zero ? neg(value) : value;
-                    // Accumulate all but the largest magnitude directly:
-                    // avoid cancellation in sum(abs(g)) - max(abs(g)).
-                    if (magnitude > largest) {
-                        score += Bounds(largest);
-                        largest = magnitude;
-                    } else {
-                        score += Bounds(magnitude);
-                    }
-                }
-                scores.emplace_back(score.upper_raw(), j);
-            }
-            std::sort(scores.begin(), scores.end(), [](const auto& a, const auto& b) -> bool {
-                if (a.first != b.first) {
-                    return static_cast<bool>(a.first > b.first);
-                }
-                return a.second > b.second;
-            });
-            for (SizeType j = 0u; j != max_generators; ++j) {
-                keep[scores[j].second] = true;
-            }
-        }
-        Matrix<Raw> retained = _matrix(dimension(), max_generators, _precision);
-        Vector<Raw> radii(_error);
-        for (SizeType i = 0u; i != dimension(); ++i) {
-            Bounds radius(_error[i]);
-            SizeType column = 0u;
-            for (SizeType j = 0u; j != count; ++j) {
-                if (keep[j]) {
-                    retained[i][column++] = _generators[i][j];
-                } else {
-                    radius += abs(Bounds(_generators[i][j]));
-                }
-            }
-            _require_finite(radius);
-            radii[i] = radius.upper_raw();
-        }
-        _generators = std::move(retained);
-        _error = std::move(radii);
+        reduce_affine_generators<Bounds>(_generators, _error, max_generators);
     }
 
     //! \brief One symbolic propagation R_next encloses L*R+J.

@@ -345,3 +345,35 @@ exact directional and axis supports, deterministic ties and unchanged
 full-budget data. Retain all previous tests. Repeat the native
 Geometry benchmark and the CVDP budget sweep after dependency
 propagation. No local compilation, CI or apply-format.
+
+## 2026-12-22 — shared rational and validated generator reduction
+
+Extract the existing Girard policy into geometry/generator_reduction.hpp,
+exposed as reduce_affine_generators<X>(generators,error,budget). The same
+selection, descending score and newer-column tie rule, original column
+ordering and coordinate residual accumulation are used for Rational and
+FloatBounds<PR>. Only working arithmetic and upper endpoint extraction
+differ. AffineRemainder::reduce delegates to this kernel. Preserve the
+original validated arithmetic sequence, including direct summation of
+all magnitudes except the largest, outward absolute-value accumulation,
+finite-result checks, no-op and zero-budget behaviour. No new reduction
+algorithm, no change to the affine remainder data format. Rational
+arithmetic is exact, but boxing discarded columns is a geometric outer
+approximation, not necessarily an exact representation change.
+
+Add a non-dyadic rational regression (including deterministic tie-breaking,
+original order, independent support cross-checks, zero and sufficient
+budgets, and dimension validation) and DP/MP checks of a discarded radius
+smaller than the spacing at one. Retain the existing DP/MP analytic
+reduction, propagation and support tests. The source change is reviewed;
+CI qualification is pending, including Format. No apply-format or local
+compilation performed.
+
+This extraction serves the Set Zonotope campaign, tracked in
+[zonotope_design.md](https://github.com/ariadne-cps/set/blob/main/doc/zonotope_design.md).
+The Set implementation must delegate to this kernel after a qualified
+Geometry dependency migration; do not copy it into Set. This commit is
+based on Geometry [53e1f6c](https://github.com/ariadne-cps/geometry/commit/53e1f6c81e50874be09e0cfb9cf82f6e1a1f07a1),
+whose affine_remainder.hpp blob is identical to the Geometry version
+currently pinned transitively by Set (422ca0a). Other Geometry dependency
+changes since that pin still need to be reviewed before propagation.

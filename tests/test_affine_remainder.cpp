@@ -259,6 +259,86 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         }
     }
 
+    //! \brief Exact non-dyadic reduction uses the same ranking and residual kernel.
+    void test_rational_generator_reduction() {
+        const Rational zero(0), one(1), third = one / Rational(3);
+        Matrix<Rational> generators(2u, 4u, zero);
+        generators[0u][0u] = third;
+        generators[1u][0u] = -third;
+        generators[0u][1u] = Rational(5);
+        generators[0u][2u] = third;
+        generators[1u][2u] = third;
+        generators[1u][3u] = Rational(2) * third;
+        const Vector<Rational> initial_error(2u, third);
+        const Matrix<Rational> original(generators);
+        Vector<Rational> error(initial_error);
+
+        // A sufficient budget is a strict no-op. Equal-score ties keep
+        // the newer correlated column, not the larger axial columns.
+        reduce_affine_generators<Rational>(generators, error, 4u);
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 4u);
+        ARIADNE_TESTING_PROVE(error[0u] == third && error[1u] == third);
+        reduce_affine_generators<Rational>(generators, error, 1u);
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 1u);
+        ARIADNE_TESTING_PROVE(generators[0u][0u] == third);
+        ARIADNE_TESTING_PROVE(generators[1u][0u] == third);
+        ARIADNE_TESTING_PROVE(error[0u] == Rational(5) + Rational(2) * third);
+        ARIADNE_TESTING_PROVE(error[1u] == Rational(4) * third);
+
+        // Compare exact directional support independently of the reduction.
+        const auto support = [](const Matrix<Rational>& G, const Vector<Rational>& e,
+                                const Vector<Rational>& direction) {
+            Rational result(0);
+            const Vector<Rational> projected(transpose(G) * direction);
+            for (SizeType j = 0u; j != projected.size(); ++j) {
+                result += abs(projected[j]);
+            }
+            for (SizeType i = 0u; i != e.size(); ++i) {
+                result += abs(direction[i]) * e[i];
+            }
+            return result;
+        };
+        for (int i = -2; i <= 2; ++i) {
+            for (int j = -2; j <= 2; ++j) {
+                Vector<Rational> direction(2u, Rational(i));
+                direction[1u] = Rational(j);
+                ARIADNE_TESTING_PROVE(support(generators, error, direction) >=
+                                      support(original, initial_error, direction));
+            }
+        }
+
+        // Boxing the remaining correlated column preserves exact axis radii.
+        reduce_affine_generators<Rational>(generators, error, 0u);
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 0u);
+        ARIADNE_TESTING_PROVE(error[0u] == Rational(6));
+        ARIADNE_TESTING_PROVE(error[1u] == Rational(5) * third);
+
+        Matrix<Rational> two(original);
+        Vector<Rational> two_error(initial_error);
+        reduce_affine_generators<Rational>(two, two_error, 2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(two.column_size(), 2u);
+        ARIADNE_TESTING_PROVE(two[1u][0u] == -third);
+        ARIADNE_TESTING_PROVE(two[1u][1u] == third);
+        Vector<Rational> mismatched(1u, zero);
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<Rational>(two, mismatched, 1u));
+    }
+
+    //! \brief Check outward accumulation when the discarded radius is not representable.
+    template<class PR>
+    void check_reduction_rounding(PR precision) {
+        using R = AffineRemainder<PR>;
+        using Raw = typename R::Raw;
+        using X = typename R::Bounds;
+        const Raw zero(0u, precision), one(1u, precision);
+        const Raw tiny = (X(Raw::eps(precision)) / X(2u, precision)).upper_raw();
+        Matrix<Raw> generators(1u, 1u, tiny);
+        R remainder(Vector<Raw>(1u, zero), generators, Vector<Raw>(1u, one));
+        remainder.reduce(0u);
+        ARIADNE_TESTING_PROVE(Rational(remainder.error()[0u]) >= Rational(one) + Rational(tiny));
+        ARIADNE_TESTING_PROVE(remainder.error()[0u] > one);
+        ARIADNE_TESTING_EXPECT_EQUAL(remainder.number_of_generators(), 0u);
+    }
+
     //! \brief Enclose exact MP endpoints even when narrowing the precision.
     void test_exact_box_precision_conversion() {
         const MultiplePrecision source_precision(80u);
@@ -290,6 +370,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         check_images(dp);
         check_propagation(dp);
         check_geometric_reduction(dp);
+        check_reduction_rounding(dp);
     }
 
     void test_multiple_precision() {
@@ -298,6 +379,7 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         check_images(precision);
         check_propagation(precision);
         check_geometric_reduction(precision);
+        check_reduction_rounding(precision);
     }
 };
 
@@ -308,5 +390,6 @@ int main(int argc, char** argv) {
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_double_precision);
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_multiple_precision);
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_exact_box_precision_conversion);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_rational_generator_reduction);
     return ARIADNE_TESTING_RUN_TESTS_WITH_ARGS(argc, argv);
 }
