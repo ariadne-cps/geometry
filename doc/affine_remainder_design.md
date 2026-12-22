@@ -396,3 +396,15 @@ Testing and Benchmarking pins agree with Geometry. Leave the local test
 variable, assertions and reduction kernel unchanged. The proposed local
 rename was never published. This is a broader dependency update; qualify
 Geometry in full before downstream propagation.
+
+## 2026-12-22 — propagate positive-radius compatibility fix
+
+Update ss/alg from 4178481 to [7486a39](https://github.com/ariadne-cps/algebra/commit/7486a391417ffeb162741033d17b2f637727f507).
+Function's explicit TaylorModel instantiations exposed a generic Algebra
+helper deduction conflict between Float and Positive<Float>. The correction
+preserves the positive radius contract and adds DP/MP regressions. Algebra
+Format, macOS, Windows, Coverage and Sanitizers passed; Ubuntu pending at
+inspection. The Geometry parent passed all six workflows. No Geometry
+source changes are needed for removal of the global two: the parent already
+uses the new Numeric API and passed Windows. At the user's request proceed
+only through Geometry and Function, with full qualification still required.
