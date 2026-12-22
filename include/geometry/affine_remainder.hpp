@@ -83,18 +83,11 @@ class AffineRemainder {
                     const Vector<Raw>& error)
         : _precision(centre.zero_element().precision()), _centre(centre),
           _generators(generators), _error(error) {
-        ARIADNE_PRECONDITION(generators.row_size() == centre.size() &&
-                             error.size() == centre.size());
-        ARIADNE_PRECONDITION(generators.zero_element().precision() == _precision &&
-                             error.zero_element().precision() == _precision);
-        const Raw zero(0u, _precision);
+        ARIADNE_PRECONDITION(generators.row_size() == centre.size());
+        ARIADNE_PRECONDITION(generators.zero_element().precision() == _precision);
+        Detail::validate_affine_generator_data(generators, error);
         for (SizeType i = 0u; i != dimension(); ++i) {
             _check_point(centre[i]);
-            _check_point(error[i]);
-            ARIADNE_PRECONDITION(error[i] >= zero);
-            for (SizeType j = 0u; j != number_of_generators(); ++j) {
-                _check_point(generators[i][j]);
-            }
         }
     }
 
@@ -315,7 +308,7 @@ class AffineRemainder {
     //! A zero budget gives the axis-box fallback. Ranking is a heuristic;
     //! soundness does not depend on the accuracy of the scores.
     void reduce(SizeType max_generators) {
-        reduce_affine_generators<Bounds>(_generators, _error, max_generators);
+        Detail::reduce_valid_affine_generators<Bounds>(_generators, _error, max_generators);
     }
 
     //! \brief One symbolic propagation R_next encloses L*R+J.

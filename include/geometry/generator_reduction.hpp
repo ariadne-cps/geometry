@@ -64,27 +64,26 @@ Raw generator_reduction_upper(const X& value, bool require_finite) {
     }
 }
 
-} // namespace Detail
-
-/** @brief Soundly limit the number of explicit generators of an affine enclosure.
- *
- *  The columns of generators multiply independent coefficients in [-1,1].
- *  The nonnegative coordinate radii multiply independent axis coefficients.
- *  Working arithmetic X is Rational for exact storage or FloatBounds<PR>
- *  for point floating storage. Finite, dimensionally consistent data with
- *  matching precision and nonnegative initial radii are required.
- *
- *  Rank by the sum of magnitudes except one largest (Girard score). Keep
- *  most correlated columns, preferring newer columns on ties, preserving
- *  their original order. Replace discarded columns by coordinate radii,
- *  accumulated exactly or outward according to X. The centre is untouched.
- *  Zero budget boxes all columns; a sufficient budget changes nothing.
- *  Even with exact arithmetic this is generally an outer approximation.
- *  No changes to the inputs are installed until the new data are finite.
- */
-template<class X, class Raw>
-void reduce_affine_generators(Matrix<Raw>& generators, Vector<Raw>& error, SizeType max_generators) {
+/** @brief Check the representation shared by the public reducer and affine remainders. */
+template<class Raw>
+void validate_affine_generator_data(const Matrix<Raw>& generators, const Vector<Raw>& error) {
     ARIADNE_PRECONDITION(generators.row_size() == error.size());
+    const auto characteristics = generators.element_characteristics();
+    ARIADNE_PRECONDITION(error.element_characteristics() == characteristics);
+    const Raw zero = generators.zero_element();
+    for (SizeType i = 0u; i != generators.row_size(); ++i) {
+        const Raw& radius = error[i];
+        ARIADNE_PRECONDITION(get_characteristics(radius) == characteristics && is_finite(radius) && radius >= zero);
+        for (SizeType j = 0u; j != generators.column_size(); ++j) {
+            const Raw& value = generators[i][j];
+            ARIADNE_PRECONDITION(get_characteristics(value) == characteristics && is_finite(value));
+        }
+    }
+}
+
+/** @brief Reduce finite, consistent generator data with nonnegative radii. */
+template<class X, class Raw>
+void reduce_valid_affine_generators(Matrix<Raw>& generators, Vector<Raw>& error, SizeType max_generators) {
     const SizeType dimension = generators.row_size();
     const SizeType count = generators.column_size();
     if (count <= max_generators) {
@@ -142,6 +141,30 @@ void reduce_affine_generators(Matrix<Raw>& generators, Vector<Raw>& error, SizeT
     }
     generators = std::move(retained);
     error = std::move(radii);
+}
+
+} // namespace Detail
+
+/** @brief Soundly limit the number of explicit generators of an affine enclosure.
+ *
+ *  The columns of generators multiply independent coefficients in [-1,1].
+ *  The nonnegative coordinate radii multiply independent axis coefficients.
+ *  Working arithmetic X is Rational for exact storage or FloatBounds<PR>
+ *  for point floating storage. Finite, dimensionally consistent data with
+ *  matching precision and nonnegative initial radii are checked before reduction.
+ *
+ *  Rank by the sum of magnitudes except one largest (Girard score). Keep
+ *  most correlated columns, preferring newer columns on ties, preserving
+ *  their original order. Replace discarded columns by coordinate radii,
+ *  accumulated exactly or outward according to X. The centre is untouched.
+ *  Zero budget boxes all columns; a sufficient budget changes nothing.
+ *  Even with exact arithmetic this is generally an outer approximation.
+ *  No changes to the inputs are installed until the new data are finite.
+ */
+template<class X, class Raw>
+void reduce_affine_generators(Matrix<Raw>& generators, Vector<Raw>& error, SizeType max_generators) {
+    Detail::validate_affine_generator_data(generators, error);
+    Detail::reduce_valid_affine_generators<X>(generators, error, max_generators);
 }
 
 } // namespace Ariadne

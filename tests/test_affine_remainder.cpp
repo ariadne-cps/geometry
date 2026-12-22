@@ -323,6 +323,75 @@ class TestAffineRemainder : public Ariadne::Testing::ContextFixture {
         ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<Rational>(two, mismatched, 1u));
     }
 
+    //! \brief Reject invalid exact generator data before ranking or changing an enclosure.
+    void test_invalid_rational_generator_data() {
+        const Rational zero(0), one(1);
+        Matrix<Rational> generators(1u, 2u, one);
+        Vector<Rational> error(1u, -one);
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<Rational>(generators, error, 0u));
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 2u);
+        ARIADNE_TESTING_PROVE(error[0u] == -one);
+
+        error[0u] = zero;
+        generators[0u][0u] = Rational::nan();
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<Rational>(generators, error, 1u));
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<Rational>(generators, error, 2u));
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 2u);
+        ARIADNE_TESTING_PROVE(is_nan(generators[0u][0u]));
+        ARIADNE_TESTING_PROVE(error[0u] == zero);
+    }
+
+    //! \brief Reject mixed-precision containers and nonfinite entries before reduction.
+    void test_invalid_multiple_precision_generator_data() {
+        const MultiplePrecision stored_precision(80u), other_precision(96u);
+        const FloatMP one(1u, stored_precision), other_one(1u, other_precision);
+        Matrix<FloatMP> generators(1u, 2u, one);
+        Vector<FloatMP> error(1u, one), mismatched_error(1u, other_one);
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<FloatMPBounds>(generators, mismatched_error, 0u));
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<FloatMPBounds>(generators, mismatched_error, 2u));
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 2u);
+        ARIADNE_TESTING_EXPECT_EQUAL(mismatched_error[0u].precision(), other_precision);
+        ARIADNE_TESTING_PROVE(mismatched_error[0u] == other_one);
+
+        generators[0u][1u] = FloatMP::inf(stored_precision);
+        ARIADNE_TESTING_EXPECT_EXCEPTION(reduce_affine_generators<FloatMPBounds>(generators, error, 1u));
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 2u);
+        ARIADNE_TESTING_PROVE(generators[0u][0u] == one);
+        ARIADNE_TESTING_PROVE(is_inf(generators[0u][1u]));
+        ARIADNE_TESTING_PROVE(error[0u] == one);
+    }
+
+    //! \brief Distinguish an unrepresentable heuristic score from an unrepresentable enclosure.
+    void test_reduction_overflow() {
+        const FloatDP zero(0u, dp), one(1u, dp), largest = FloatDP::max(dp);
+        Matrix<FloatDP> generators(3u, 2u, largest);
+        Vector<FloatDP> error(3u, zero);
+        for (SizeType i = 0u; i != generators.row_size(); ++i) {
+            generators[i][1u] = one;
+        }
+        reduce_affine_generators<FloatDPBounds>(generators, error, 1u);
+        ARIADNE_TESTING_EXPECT_EQUAL(generators.column_size(), 1u);
+        for (SizeType i = 0u; i != generators.row_size(); ++i) {
+            ARIADNE_TESTING_PROVE(generators[i][0u] == largest);
+            ARIADNE_TESTING_PROVE(error[i] == one);
+        }
+
+        // The second row overflows after the first row can be prepared.
+        Matrix<FloatDP> overflowing(2u, 2u, largest);
+        overflowing[0u][0u] = one;
+        overflowing[0u][1u] = one;
+        Vector<FloatDP> initial_error(2u, one);
+        ARIADNE_TESTING_EXPECT_THROWS(std::overflow_error,
+                                      reduce_affine_generators<FloatDPBounds>(overflowing, initial_error, 0u));
+        ARIADNE_TESTING_EXPECT_EQUAL(overflowing.column_size(), 2u);
+        for (SizeType j = 0u; j != overflowing.column_size(); ++j) {
+            ARIADNE_TESTING_PROVE(overflowing[0u][j] == one);
+            ARIADNE_TESTING_PROVE(overflowing[1u][j] == largest);
+        }
+        ARIADNE_TESTING_PROVE(initial_error[0u] == one);
+        ARIADNE_TESTING_PROVE(initial_error[1u] == one);
+    }
+
     //! \brief Check outward accumulation when the discarded radius is not representable.
     template<class PR>
     void check_reduction_rounding(PR precision) {
@@ -391,5 +460,8 @@ int main(int argc, char** argv) {
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_multiple_precision);
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_exact_box_precision_conversion);
     ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_rational_generator_reduction);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_invalid_rational_generator_data);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_invalid_multiple_precision_generator_data);
+    ARIADNE_TESTING_ADD_TEST(TestAffineRemainder, test_reduction_overflow);
     return ARIADNE_TESTING_RUN_TESTS_WITH_ARGS(argc, argv);
 }

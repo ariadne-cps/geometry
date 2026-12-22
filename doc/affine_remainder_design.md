@@ -408,3 +408,18 @@ inspection. The Geometry parent passed all six workflows. No Geometry
 source changes are needed for removal of the global two: the parent already
 uses the new Numeric API and passed Windows. At the user's request proceed
 only through Geometry and Function, with full qualification still required.
+
+## 2026-12-22 — checked public generator reduction
+
+Validate generator dimensions, characteristic metadata, scalar
+characteristics, finiteness and nonnegative residual radii at the public
+reduction entry point, including when the budget is sufficient. The
+AffineRemainder constructor shares the generator validation and checks
+its centre separately. Subsequent reductions of owned AffineRemainder
+storage use the shared kernel directly because all its construction and
+arithmetic paths establish these invariants.
+
+Exact Rational and MP tests cover invalid scalars and precision mismatch.
+DP tests distinguish overflow in the heuristic score from overflow in
+the computed enclosure. The latter is reported before either input is
+replaced, even if an earlier row has already been processed.
