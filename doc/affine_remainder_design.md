@@ -423,3 +423,14 @@ Exact Rational and MP tests cover invalid scalars and precision mismatch.
 DP tests distinguish overflow in the heuristic score from overflow in
 the computed enclosure. The latter is reported before either input is
 replaced, even if an earlier row has already been processed.
+
+## 2026-12-22 — propagate safe vector/covector transpose
+
+Update ss/alg from 949cbc0 to [13b7871](https://github.com/ariadne-cps/algebra/commit/13b78712241cd04f42c389484c0adffb785035da).
+This includes the owning transpose fix, the user's formatting commit and
+semantic regression checks for empty covectors. Algebra Format, Ubuntu,
+macOS and Sanitizers passed; Windows and Coverage pending at inspection.
+At the user's request propagate through Geometry and Function only as far
+as Nonlinear Programming to qualify its Windows bad_alloc regression.
+No Geometry source or test changes. Keep other dependencies unchanged to
+isolate the transpose correction; downstream qualification is pending.
