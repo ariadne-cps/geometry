@@ -40,6 +40,12 @@ template class Box<Interval<FloatDPUpperBound>>;
 template class Box<Interval<FloatDPLowerBound>>;
 template class Box<Interval<FloatDPApproximation>>;
 
+// Native MP enclosure predicates; function domains remain independent of precision.
+template auto Box<Interval<FloatMPUpperBound>>::is_empty() const
+    -> decltype(declval<Interval<FloatMPUpperBound>>().is_empty());
+template auto Box<Interval<FloatMPUpperBound>>::is_bounded() const
+    -> decltype(declval<Interval<FloatMPUpperBound>>().is_bounded());
+
 ExactBoxType make_box(const String& str) {
     // Representation as a literal
     //   "[a1,b1]x[a2,b2]x...x[an,bn]"
