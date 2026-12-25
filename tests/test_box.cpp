@@ -318,7 +318,6 @@ class TestBox : public Ariadne::Testing::ContextFixture {
         check(FloatMP(0u, MultiplePrecision(256u)));
     }
 
-
     Void test_box_parsing() {
         // A single interval reaches end-of-input directly after the first box
         // component, whereas multiple intervals exercise the 'x' separator.
