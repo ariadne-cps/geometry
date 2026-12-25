@@ -40,6 +40,12 @@ template class Box<Interval<FloatDPUpperBound>>;
 template class Box<Interval<FloatDPLowerBound>>;
 template class Box<Interval<FloatDPApproximation>>;
 
+// Native MP exact-box subdivision; use the same implementation as DP.
+template Box<Interval<FloatMP>> Box<Interval<FloatMP>>::split(SizeType, SplitPart) const;
+template Box<Interval<FloatMP>> Box<Interval<FloatMP>>::split(SplitPart) const;
+template Pair<Box<Interval<FloatMP>>, Box<Interval<FloatMP>>> Box<Interval<FloatMP>>::split(SizeType) const;
+template Pair<Box<Interval<FloatMP>>, Box<Interval<FloatMP>>> Box<Interval<FloatMP>>::split() const;
+
 // Native MP enclosure predicates; function domains remain independent of precision.
 template auto Box<Interval<FloatMPUpperBound>>::is_empty() const
     -> decltype(declval<Interval<FloatMPUpperBound>>().is_empty());

@@ -255,6 +255,70 @@ class TestBox : public Ariadne::Testing::ContextFixture {
   public:
     using ContextFixture::ContextFixture;
 
+    //! \brief Exercise all exported exact-box split overloads at native DP and MP precision.
+    void test_native_exact_box_split() {
+        const auto check = [this]<class F>(F raw_zero) {
+            using Axis = Interval<F>;
+            using NativeBox = Box<Axis>;
+            const auto pr = raw_zero.precision();
+            const NativeBox original{Axis(-1, 1, pr), Axis(1, 5, pr)};
+            const NativeBox lower{Axis(-1, 0, pr), Axis(1, 5, pr)};
+            const NativeBox middle{Axis(-0.5_x, 0.5_x, pr), Axis(1, 5, pr)};
+            const NativeBox upper{Axis(0, 1, pr), Axis(1, 5, pr)};
+            const NativeBox wide_lower{Axis(-1, 1, pr), Axis(1, 3, pr)};
+            const NativeBox wide_upper{Axis(-1, 1, pr), Axis(3, 5, pr)};
+            ARIADNE_TESTING_PROVE(same(original.split(0u, SplitPart::LOWER), lower));
+            ARIADNE_TESTING_PROVE(same(original.split(0u, SplitPart::MIDDLE), middle));
+            ARIADNE_TESTING_PROVE(same(original.split(0u, SplitPart::UPPER), upper));
+            const auto halves = original.split(0u);
+            ARIADNE_TESTING_PROVE(same(halves.first, lower));
+            ARIADNE_TESTING_PROVE(same(halves.second, upper));
+            ARIADNE_TESTING_PROVE(same(original.split(SplitPart::UPPER), wide_upper));
+            const auto automatic = original.split();
+            ARIADNE_TESTING_PROVE(same(automatic.first, wide_lower));
+            ARIADNE_TESTING_PROVE(same(automatic.second, wide_upper));
+            ARIADNE_TESTING_PROVE(same(split(original, 0u, SplitPart::MIDDLE), middle));
+            ARIADNE_TESTING_PROVE(same(split(original, 0u).second, upper));
+            ARIADNE_TESTING_PROVE(same(split(original, SplitPart::LOWER), wide_lower));
+            ARIADNE_TESTING_PROVE(same(split(original).second, wide_upper));
+            for (SizeType i = 0u; i != original.dimension(); ++i) {
+                ARIADNE_TESTING_PROVE(automatic.first[i].lower_bound().precision() == pr);
+                ARIADNE_TESTING_PROVE(automatic.second[i].upper_bound().precision() == pr);
+            }
+            ARIADNE_TESTING_PROVE(same(original, NativeBox{Axis(-1, 1, pr), Axis(1, 5, pr)}));
+            ARIADNE_TESTING_EXPECT_EXCEPTION(original.split(2u, SplitPart::LOWER));
+            ARIADNE_TESTING_EXPECT_EXCEPTION(original.split(2u));
+            const NativeBox singleton(1u, Axis(2, 2, pr));
+            ARIADNE_TESTING_PROVE(same(singleton.split(0u, SplitPart::MIDDLE), singleton));
+            const auto singleton_halves = singleton.split(0u);
+            ARIADNE_TESTING_PROVE(same(singleton_halves.first, singleton));
+            ARIADNE_TESTING_PROVE(same(singleton_halves.second, singleton));
+
+            if constexpr (Same<F, FloatMP>) {
+                // All endpoints differ below the DP spacing at one. They
+                // remain exactly representable at either tested MP precision.
+                const F one(1u, pr);
+                const F step = shft(one, -100);
+                const F q1 = add(near, one, step);
+                const F q2 = add(near, one, shft(step, 1));
+                const F q3 = add(near, one, mul(near, F(3u, pr), step));
+                const F q4 = add(near, one, shft(step, 2));
+                const NativeBox narrow(1u, Axis(one, q4));
+                const auto narrow_halves = narrow.split(0u);
+                ARIADNE_TESTING_PROVE(same(narrow_halves.first, NativeBox(1u, Axis(one, q2))));
+                ARIADNE_TESTING_PROVE(same(narrow_halves.second, NativeBox(1u, Axis(q2, q4))));
+                ARIADNE_TESTING_PROVE(same(narrow.split(0u, SplitPart::MIDDLE), NativeBox(1u, Axis(q1, q3))));
+                ARIADNE_TESTING_PROVE(narrow_halves.first[0u].upper_bound().precision() == pr);
+                ARIADNE_TESTING_PROVE(narrow_halves.second[0u].lower_bound().precision() == pr);
+                ARIADNE_TESTING_PROVE(narrow_halves.first[0u].upper_bound() > one);
+            }
+        };
+        check(FloatDP(0u, dp));
+        check(FloatMP(0u, MultiplePrecision(128u)));
+        check(FloatMP(0u, MultiplePrecision(256u)));
+    }
+
+
     Void test_box_parsing() {
         // A single interval reaches end-of-input directly after the first box
         // component, whereas multiple intervals exercise the 'x' separator.
@@ -533,6 +597,7 @@ int main(int argc, char** argv) {
     ARIADNE_TESTING_ADD_TEST(TestBox, test_box_construction_and_widening);
     ARIADNE_TESTING_ADD_TEST(TestBox, test_box_metrics_and_products);
     ARIADNE_TESTING_ADD_TEST(TestBox, test_box_operations);
+    ARIADNE_TESTING_ADD_TEST(TestBox, test_native_exact_box_split);
     ARIADNE_TESTING_ADD_TEST(TestBox, test_box_parsing);
     ARIADNE_TESTING_ADD_TEST(TestBoxType<FloatDPExactBox>, test_geometric_predicates);
     ARIADNE_TESTING_ADD_TEST(TestBoxType<FloatDPExactBox>, test_vertices);
